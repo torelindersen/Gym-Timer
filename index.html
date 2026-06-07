@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lindersen Cutting Edge Timer</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-family:Arial, Helvetica, sans-serif;
+  color:white;
+  background:#080808;
+  overflow:hidden;
+  transition:background .35s ease;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:-40%;
+  background:radial-gradient(circle, rgba(255,255,255,.09), transparent 35%);
+  animation:spin 12s linear infinite;
+  pointer-events:none;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.work{background:linear-gradient(135deg,#03140a,#062b15,#050505)}
+.rest{background:linear-gradient(135deg,#180404,#3a0909,#050505)}
+.warning #timer{animation:pulse .35s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.08)}}
+.card{
+  width:min(94vw,520px);
+  padding:28px 20px 34px;
+  border:2px solid rgba(255,255,255,.18);
+  border-radius:28px;
+  background:rgba(0,0,0,.38);
+  backdrop-filter:blur(8px);
+  text-align:center;
+  box-shadow:0 0 40px rgba(0,0,0,.7);
+  position:relative;
+}
+.logo{
+  font-size:1.35rem;
+  letter-spacing:2px;
+  font-weight:900;
+  margin-bottom:18px;
+  text-transform:uppercase;
+  opacity:.95;
+}
+.flag{font-size:2.3rem;margin-bottom:4px}
+#mode{
+  font-size:3rem;
+  font-weight:900;
+  margin:12px 0 8px;
+  text-shadow:0 0 18px currentColor;
+}
+#timer{
+  font-size:10.5rem;
+  line-height:.95;
+  font-weight:1000;
+  text-shadow:0 0 28px currentColor;
+  transition:.2s;
+}
+.work #mode,.work #timer{color:#00ff6a}
+.rest #mode,.rest #timer{color:#ff3434}
+.round{
+  font-size:1.2rem;
+  margin-top:12px;
+  opacity:.85;
+}
+.controls{display:flex;gap:12px;justify-content:center;margin-top:28px;flex-wrap:wrap}
+button{
+  border:none;
+  border-radius:16px;
+  padding:15px 26px;
+  font-size:1.1rem;
+  font-weight:900;
+  cursor:pointer;
+  color:#111;
+  background:white;
+  box-shadow:0 6px 0 rgba(0,0,0,.35);
+}
+button:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.primary{background:#00ff6a}
+.rest .primary{background:#ff3434;color:white}
+.hint{font-size:.9rem;opacity:.65;margin-top:18px}
+@media(max-width:420px){#timer{font-size:8rem}#mode{font-size:2.3rem}.logo{font-size:1rem}}
+</style>
+</head>
+<body class="work">
+<div class="card">
+  <div class="flag">🏴‍☠️</div>
+  <div class="logo">Lindersen Cutting Edge</div>
+  <div id="mode">💪 ARBEID</div>
+  <div id="timer">45</div>
+  <div class="round" id="round">Runde 1</div>
+  <div class="controls">
+    <button class="primary" id="startBtn">START</button>
+    <button id="resetBtn">RESET</button>
+  </div>
+  <div class="hint">45 sek arbeid · 15 sek pause · loop</div>
+</div>
+<script>
+const workTime=45;
+const restTime=15;
+let timeLeft=workTime;
+let isWork=true;
+let running=false;
+let round=1;
+let interval=null;
+const timerEl=document.getElementById('timer');
+const modeEl=document.getElementById('mode');
+const roundEl=document.getElementById('round');
+const startBtn=document.getElementById('startBtn');
+const resetBtn=document.getElementById('resetBtn');
+
+function beep(freq=880,duration=.18,type='square'){
+  const AudioContext=window.AudioContext||window.webkitAudioContext;
+  const ctx=new AudioContext();
+  const osc=ctx.createOscillator();
+  const gain=ctx.createGain();
+  osc.type=type;
+  osc.frequency.value=freq;
+  gain.gain.setValueAtTime(.001,ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.35,ctx.currentTime+.02);
+  gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime+duration);
+}
+function signalStartWork(){beep(650,.16);setTimeout(()=>beep(950,.18),170)}
+function signalRest(){beep(1300,.12);setTimeout(()=>beep(1000,.12),130);setTimeout(()=>beep(750,.16),260)}
+function update(){
+  timerEl.textContent=timeLeft;
+  modeEl.textContent=isWork?'💪 ARBEID':'🔥 PAUSE';
+  roundEl.textContent='Runde '+round;
+  document.body.className=(isWork?'work':'rest')+(timeLeft<=5?' warning':'');
+}
+function tick(){
+  timeLeft--;
+  if(timeLeft<0){
+    if(isWork){
+      isWork=false;
+      timeLeft=restTime;
+      signalRest();
+    }else{
+      isWork=true;
+      round++;
+      timeLeft=workTime;
+      signalStartWork();
+    }
+  }
+  update();
+}
+startBtn.onclick=()=>{
+  if(!running){
+    running=true;
+    startBtn.textContent='STOPP';
+    if(interval) clearInterval(interval);
+    interval=setInterval(tick,1000);
+    beep(900,.12);
+  }else{
+    running=false;
+    startBtn.textContent='START';
+    clearInterval(interval);
+  }
+};
+resetBtn.onclick=()=>{
+  running=false;
+  clearInterval(interval);
+  startBtn.textContent='START';
+  isWork=true;
+  round=1;
+  timeLeft=workTime;
+  update();
+};
+update();
+</script>
+</body>
+</html>
